@@ -1,54 +1,88 @@
--- Markdown utilities
---
+-- Markdown utilities (UTF-8 / CJK byte-safe)
 
--- Surround visual-selection or word under cursor with markdown link.
-local function link_surround()
-	local mode = vim.fn.mode()
-	local bufnr, off, len, line, idx
-	local csrow, cscol, cerow, cecol
+---@param line string
+---@param col0 integer 0-based byte offset
+---@return integer|nil s_byte 0-based inclusive
+---@return integer|nil e_byte 0-based exclusive
+local function cword_byte_span(line, col0)
+  local cword = vim.fn.expand("<cword>")
+  if cword == "" then
+    return nil, nil
+  end
 
-	if mode == 'n' then
-		local cword = vim.fn.expand('<cword>')
-		bufnr, csrow, cscol, off = unpack(vim.fn.getpos('.') or { 0, 0, 0, 0 })
-		len = vim.fn.strchars(cword)
-		line = vim.fn.getline(csrow)
-		idx = vim.fn.stridx(line, cword, 0)
-	elseif mode == 'v' or mode == '\22' then
-		bufnr, csrow, cscol, off = unpack(vim.fn.getpos('.') or { 0, 0, 0, 0 })
-		_, cerow, cecol, _ = unpack(vim.fn.getpos('v') or { 0, 0, 0, 0 })
-		if cecol < cscol then
-			cscol, cecol = cecol, cscol
-		end
-		if csrow ~= cerow then
-			vim.notify('Cannot link across lines', vim.log.levels.ERROR)
-			return
-		end
-		idx = cscol - 1
-		len = cecol - idx
-		line = vim.fn.getline(csrow)
-		local esc = vim.api.nvim_replace_termcodes('<Esc>', true, false, true)
-		vim.api.nvim_feedkeys(esc, 'x', true)
-	else
-		vim.notify('Cannot link across lines', vim.log.levels.ERROR)
-		return
-	end
+  local escaped = "\\V" .. vim.fn.escape(cword, "\\")
+  local pos = 0
+  local first_after_s, first_after_e
 
-	-- Stitch selection with link into original line and replace it.
-	local new = vim.fn.strcharpart(line, 0, idx)
-		.. '['
-		.. vim.fn.strcharpart(line, idx, len)
-		.. ']()'
-		.. vim.fn.strcharpart(line, idx + len)
-	vim.fn.setline(csrow, new)
-	vim.fn.setpos('.', { bufnr, csrow, idx + len + 4, off })
-	vim.cmd.startinsert()
+  while pos <= #line do
+    local m = vim.fn.matchstrpos(line, escaped, pos)
+    local ms, me = m[2], m[3]
+    if ms == -1 then
+      break
+    end
+    if ms <= col0 and col0 < me then
+      return ms, me
+    end
+    if not first_after_s and ms >= col0 then
+      first_after_s, first_after_e = ms, me
+    end
+    pos = ms + 1
+  end
+
+  return first_after_s, first_after_e
 end
 
--- Set key-mappings.
-local opts = { noremap = true, buffer = 0 }
-vim.keymap.set({ 'n', 'x' }, '<C-Return>', link_surround, opts)
+-- Surround visual selection or word under cursor with markdown link `[text]()`.
+local function link_surround()
+  local mode = vim.fn.mode()
+  local row, s_byte, e_byte
 
-vim.b.undo_ftplugin = (vim.b.undo_ftplugin or '')
-	.. '\n '
-	.. 'sil! nunmap <buffer> <C-Return>'
-	.. ' | sil! xunmap <buffer> <C-Return>'
+  if mode == "n" then
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    row = cursor[1]
+    local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+    s_byte, e_byte = cword_byte_span(line, cursor[2])
+    if not s_byte or not e_byte then
+      return
+    end
+  elseif mode == "v" or mode == "\22" then
+    local region = vim.fn.getregionpos(vim.fn.getpos("v"), vim.fn.getpos("."), { type = mode })
+    if #region == 0 then
+      return
+    end
+    if #region > 1 then
+      vim.notify("Cannot link across lines", vim.log.levels.ERROR)
+      return
+    end
+    local s_pos, e_pos = region[1][1], region[1][2]
+    row = s_pos[2]
+    local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+    s_byte = s_pos[3] - 1
+    local end_col_1based = e_pos[3]
+    e_byte = math.min(#line, end_col_1based + vim.str_utf_end(line, end_col_1based))
+    if e_byte <= s_byte then
+      return
+    end
+    local esc = vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
+    vim.cmd.normal({ esc, bang = true })
+  else
+    vim.notify("Cannot link across lines", vim.log.levels.ERROR)
+    return
+  end
+
+  local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+  local text = line:sub(s_byte + 1, e_byte)
+  vim.api.nvim_buf_set_text(0, row - 1, s_byte, row - 1, e_byte, { "[" .. text .. "]()" })
+  vim.api.nvim_win_set_cursor(0, { row, s_byte + #text + 3 })
+  vim.cmd("startinsert")
+end
+
+vim.keymap.set({ "n", "x" }, "<C-Return>", link_surround, {
+  noremap = true,
+  buffer = 0,
+  desc = "Surround with Markdown link",
+})
+
+vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "")
+  .. (vim.b.undo_ftplugin and " | " or "")
+  .. "silent! nunmap <buffer> <C-Return> | silent! xunmap <buffer> <C-Return>"

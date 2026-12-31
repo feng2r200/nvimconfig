@@ -1,6 +1,4 @@
----@diagnostic disable: undefined-global
 return {
-
   {
     "olimorris/onedarkpro.nvim",
     lazy = false,
@@ -46,8 +44,7 @@ return {
     },
     config = function(_, opts)
       require("onedarkpro").setup(opts)
-      require("onedarkpro.config").set_theme("onedark_vivid")
-      require("onedarkpro").load()
+      vim.cmd.colorscheme("onedark_vivid")
     end,
   },
 }

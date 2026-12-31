@@ -1,16 +1,112 @@
----@diagnostic disable: undefined-global, undefined-doc-name, undefined-field
--- Plugins: UI
-
 return {
-
-  -----------------------------------------------------------------------------
-  -- Snazzy tab/bufferline
-  -- NOTE: This extends
-  -- $XDG_DATA_HOME/nvim/lazy/LazyVim/lua/lazyvim/plugins/ui.lua
+  -- Icon provider (mocks nvim-web-devicons)
   {
-    "bufferline.nvim",
+    "nvim-mini/mini.icons",
+    lazy = false,
+    opts = {
+      file = {
+        [".go-version"] = { glyph = "", hl = "MiniIconsBlue" },
+      },
+      filetype = {
+        gotmpl = { glyph = "󰟓", hl = "MiniIconsGrey" },
+      },
+    },
+    config = function(_, opts)
+      local icons = require("mini.icons")
+      icons.setup(opts)
+      icons.mock_nvim_web_devicons()
+    end,
+  },
+
+  -- Collection of QoL plugins (explorer, picker, terminal, notifier, etc.)
+  {
+    "folke/snacks.nvim",
+    lazy = false,
+    priority = 1000,
+    keys = {
+      {
+        "<leader>e",
+        function()
+          Snacks.explorer({ cwd = require("util.root").get() })
+        end,
+        desc = "Explorer (Root Dir)",
+      },
+      {
+        "<leader>fe",
+        function()
+          Snacks.explorer({ cwd = vim.uv.cwd() })
+        end,
+        desc = "Explorer (cwd)",
+      },
+    },
+    opts = {
+      animate = { enabled = false },
+      bigfile = { enabled = true, size = 1.5 * 1024 * 1024 },
+      bufdelete = { enabled = true },
+      dashboard = { enabled = false },
+      explorer = { enabled = true },
+      gitbrowse = { enabled = true },
+      indent = { enabled = true },
+      input = { enabled = true },
+      lazygit = { enabled = true },
+      notifier = { enabled = true },
+      picker = {
+        win = {
+          input = {
+            keys = {
+              ["jj"] = { "<esc>", mode = "i" },
+              ["sv"] = "edit_split",
+              ["sg"] = "edit_vsplit",
+              ["st"] = "edit_tab",
+              ["."] = "toggle_hidden",
+              [","] = "toggle_ignored",
+              ["e"] = "qflist",
+              ["E"] = "loclist",
+              ["K"] = "select_and_prev",
+              ["J"] = "select_and_next",
+              ["*"] = "select_all",
+              ["<c-l>"] = { "preview_scroll_right", mode = { "i", "n" } },
+              ["<c-h>"] = { "preview_scroll_left", mode = { "i", "n" } },
+            },
+          },
+          list = {
+            keys = {
+              ["<c-l>"] = "preview_scroll_right",
+              ["<c-h>"] = "preview_scroll_left",
+            },
+          },
+          preview = {
+            keys = {
+              ["<c-h>"] = "focus_input",
+              ["<c-l>"] = "cycle_win",
+            },
+          },
+        },
+      },
+      quickfile = { enabled = true },
+      rename = { enabled = true },
+      scope = { enabled = true },
+      scroll = { enabled = false },
+      statuscolumn = { enabled = true },
+      terminal = {
+        win = { style = "terminal", wo = { winbar = "" } },
+      },
+      words = { enabled = true },
+      zen = {
+        toggles = { git_signs = true },
+        zoom = {
+          show = { tabline = false },
+          win = { backdrop = true },
+        },
+      },
+    },
+  },
+
+  -- Bufferline
+  {
+    "akinsho/bufferline.nvim",
+    event = "VeryLazy",
     enabled = not vim.g.started_by_firenvim,
-		-- stylua: ignore
     opts = {
       options = {
         mode = "buffers",
@@ -21,12 +117,12 @@ return {
         custom_areas = {
           right = function()
             local result = {}
-            local root = LazyVim.root()
-            table.insert(result, {
-              text = "%#BufferLineTab# " .. vim.fn.fnamemodify(root, ":t"),
-            })
-
-            -- Session indicator
+            local root = require("util.root").get()
+            if root and root ~= "" then
+              table.insert(result, {
+                text = "%#BufferLineTab# " .. vim.fn.fnamemodify(root, ":t"),
+              })
+            end
             if vim.v.this_session ~= "" then
               table.insert(result, { text = "%#BufferLineTab#  " })
             end
@@ -35,8 +131,8 @@ return {
         },
         offsets = {
           {
-            filetype = "neo-tree",
-            text = "Neo-tree",
+            filetype = "snacks_layout_box",
+            text = "Explorer",
             highlight = "Directory",
             text_align = "center",
           },
@@ -45,19 +141,16 @@ return {
     },
   },
 
-  -----------------------------------------------------------------------------
-  -- Replaces the UI for messages, cmdline and the popupmenu
-	-- NOTE: This extends
-	-- $XDG_DATA_HOME/nvim/lazy/LazyVim/lua/lazyvim/plugins/ui.lua
+  -- Messages, cmdline and popupmenu UI
   {
-    "noice.nvim",
-    ---@type NoiceConfig
+    "folke/noice.nvim",
+    event = "VeryLazy",
+    dependencies = { "MunifTanjim/nui.nvim" },
     opts = {
       lsp = {
         override = {
           ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
           ["vim.lsp.util.stylize_markdown"] = true,
-          ["cmp.entry.get_documentation"] = true,
         },
       },
       messages = {
@@ -70,7 +163,6 @@ return {
         lsp_doc_border = true,
       },
       routes = {
-        -- See :h ui-messages
         {
           filter = {
             event = "msg_show",
@@ -94,161 +186,6 @@ return {
       cmdline = {
         view = "cmdline",
       },
-    },
-  },
-
-	-----------------------------------------------------------------------------
-	-- Collection of small QoL plugins
-	-- NOTE: This extends
-	-- $XDG_DATA_HOME/nvim/lazy/LazyVim/lua/lazyvim/plugins/ui.lua
-	-- $XDG_DATA_HOME/nvim/lazy/LazyVim/lua/lazyvim/plugins/util.lua
-	{
-		'folke/snacks.nvim',
-		opts = {
-			dashboard = { enabled = false },
-			scroll = { enabled = false },
-      explorer = { enabled = false },
-			terminal = {
-				win = { style = 'terminal', wo = { winbar = '' } },
-			},
-			zen = {
-				toggles = { git_signs = true },
-				zoom = {
-					show = { tabline = false },
-					win = { backdrop = true },
-				},
-			},
-		},
-	},
-	{
-		'folke/snacks.nvim',
-		keys = function(_, keys)
-			if LazyVim.pick.want() ~= 'snacks' then
-				return
-			end
-			-- stylua: ignore
-			local mappings = {
-				{ '<localleader>n', function() Snacks.picker.notifications() end, desc = 'Notifications' },
-			}
-			return vim.list_extend(mappings, keys)
-		end,
-		opts = function(_, opts)
-			if LazyVim.pick.want() ~= 'snacks' then
-				return
-			end
-			return vim.tbl_deep_extend('force', opts or {}, {
-				picker = {
-					win = {
-						input = {
-							keys = {
-								['jj'] = { '<esc>', expr = true, mode = 'i' },
-								['sv'] = 'edit_split',
-								['sg'] = 'edit_vsplit',
-								['st'] = 'edit_tab',
-								['.'] = 'toggle_hidden',
-								[','] = 'toggle_ignored',
-								['e'] = 'qflist',
-								['E'] = 'loclist',
-								['K'] = 'select_and_prev',
-								['J'] = 'select_and_next',
-								['*'] = 'select_all',
-								['<c-l>'] = { 'preview_scroll_right', mode = { 'i', 'n' } },
-								['<c-h>'] = { 'preview_scroll_left', mode = { 'i', 'n' } },
-							},
-						},
-						list = {
-							keys = {
-								['<c-l>'] = 'preview_scroll_right',
-								['<c-h>'] = 'preview_scroll_left',
-							},
-						},
-						preview = {
-							keys = {
-								['<c-h>'] = 'focus_input',
-								['<c-l>'] = 'cycle_win',
-							},
-						},
-					},
-				},
-			})
-		end,
-	},
-
-  -----------------------------------------------------------------------------
-  -- Better quickfix window
-  {
-    "kevinhwang91/nvim-bqf",
-    ft = "qf",
-    cmd = "BqfAutoToggle",
-    event = "QuickFixCmdPost",
-    dependencies = { "junegunn/fzf" },
-    opts = {
-      auto_resize_height = true,
-      auto_enable = true,
-      -- make `drop` and `tab drop` to become preferred
-      func_map = {
-        tab = "st",
-        split = "sv",
-        vsplit = "sg",
-
-        stoggleup = "K",
-        stoggledown = "J",
-
-        ptoggleitem = "p",
-        ptoggleauto = "P",
-        ptogglemode = "zp",
-
-        pscrollup = "<C-b>",
-        pscrolldown = "<C-f>",
-
-        prevfile = "gk",
-        nextfile = "gj",
-
-        prevhist = "<S-Tab>",
-        nexthist = "<Tab>",
-      },
-      preview = {
-        auto_preview = true,
-        win_height = 12,
-        win_vheight = 12,
-        delay_syntax = 80,
-        border_chars = { "┃", "┃", "━", "━", "┏", "┓", "┗", "┛", "█" },
-        should_preview_cb = function(bufnr)
-          local ret = true
-          local bufname = vim.api.nvim_buf_get_name(bufnr)
-          local fsize = vim.fn.getfsize(bufname)
-          if fsize > 100 * 1024 then
-            -- skip file size greater than 100k
-            ret = false
-          elseif bufname:match("^fugitive://") then
-            -- skip fugitive buffer
-            ret = false
-          end
-          return ret
-        end,
-      },
-    },
-    config = function()
-      vim.cmd([[
-      hi BqfPreviewBorder guifg=#F2CDCD ctermfg=71
-      hi link BqfPreviewRange Search
-      ]])
-    end,
-  },
-
-  -- VS Code like winbar
-  {
-    "utilyre/barbecue.nvim",
-    dependencies = { "SmiteshP/nvim-navic" },
-    event = { "BufReadPost", "BufNewFile" },
-    opts = {
-      attach_navic = true,
-      show_navic = true,
-
-      include_buftypes = { "" },
-      exclude_filetypes = { "gitcommit", "Trouble", "toggleterm" },
-      show_modified = false,
-      show_dirname = true,
     },
   },
 }

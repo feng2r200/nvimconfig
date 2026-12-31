@@ -1,7 +1,3 @@
--- vim.api.nvim_del_augroup_by_name('lazyvim_last_loc')
--- vim.api.nvim_del_augroup_by_name('lazyvim_wrap_spell')
-
----@diagnostic disable: undefined-global
 local function augroup(name)
   return vim.api.nvim_create_augroup("User_" .. name, { clear = true })
 end
@@ -12,10 +8,10 @@ vim.api.nvim_create_autocmd("BufReadPost", {
   callback = function(event)
     local exclude = { "gitcommit", "commit", "gitrebase" }
     local buf = event.buf
-    if vim.tbl_contains(exclude, vim.bo[buf].filetype) or vim.b[buf].lazyvim_last_loc then
+    if vim.tbl_contains(exclude, vim.bo[buf].filetype) or vim.b[buf].user_last_loc then
       return
     end
-    vim.b[buf].lazyvim_last_loc = true
+    vim.b[buf].user_last_loc = true
     local mark = vim.api.nvim_buf_get_mark(buf, '"')
     local lcount = vim.api.nvim_buf_line_count(buf)
     if mark[1] > 0 and mark[1] <= lcount then
@@ -31,26 +27,34 @@ vim.api.nvim_create_autocmd("FileType", {
     "blame",
     "checkhealth",
     "dbout",
-    "fugitive",
-    "fugitiveblame",
     "gitsigns-blame",
     "grug-far",
     "help",
     "httpResult",
     "lspinfo",
-    "neotest-output",
-    "neotest-output-panel",
-    "neotest-summary",
+    "man",
     "notify",
     "PlenaryTestPopup",
     "qf",
-    "spectre_panel",
+    "snacks_notif",
+    "snacks_win",
     "startuptime",
+    "trouble",
     "tsplayground",
+    "undotree",
   },
   callback = function(event)
     vim.bo[event.buf].buflisted = false
     vim.schedule(function()
+      if not vim.api.nvim_buf_is_valid(event.buf) then
+        return
+      end
+      -- Do not overwrite buffer-local q handlers owned by plugins (e.g. snacks_win, trouble).
+      for _, km in ipairs(vim.api.nvim_buf_get_keymap(event.buf, "n")) do
+        if km.lhs == "q" then
+          return
+        end
+      end
       vim.keymap.set("n", "q", function()
         vim.cmd("close")
         pcall(vim.api.nvim_buf_delete, event.buf, { force = true })
@@ -63,9 +67,10 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
--- Show cursor line only in active window
+-- Show cursor line only in active normal window
+local cursorline_group = augroup("auto_cursorline")
 vim.api.nvim_create_autocmd({ "InsertLeave", "WinEnter" }, {
-  group = augroup("auto_cursorline_show"),
+  group = cursorline_group,
   callback = function(event)
     if vim.bo[event.buf].buftype == "" then
       vim.opt_local.cursorline = true
@@ -73,50 +78,48 @@ vim.api.nvim_create_autocmd({ "InsertLeave", "WinEnter" }, {
   end,
 })
 vim.api.nvim_create_autocmd({ "InsertEnter", "WinLeave" }, {
-  group = augroup("auto_cursorline_hide"),
+  group = cursorline_group,
   callback = function()
     vim.opt_local.cursorline = false
   end,
 })
 
--- Wrap and check for spell in text filetypes
+-- Wrap prose filetypes without spell checking (avoids false positives on CJK text)
 vim.api.nvim_create_autocmd("FileType", {
-  group = augroup("wrap_spell"),
-  pattern = { "text", "plaintex", "typst", "gitcommit", "markdown" },
+  group = augroup("wrap_prose"),
+  pattern = { "text", "plaintex", "typst", "gitcommit", "markdown", "markdown.mdx" },
   callback = function()
     vim.opt_local.wrap = true
     vim.opt_local.spell = false
   end,
 })
 
--- Disable swap/undo/backup files in temp directories or shm
+-- Disable undo/swap for transient files and git commit messages
 vim.api.nvim_create_autocmd("BufWritePre", {
   group = augroup("undo_disable"),
   pattern = { "/tmp/*", "*.tmp", "*.bak", "COMMIT_EDITMSG", "MERGE_MSG" },
   callback = function(event)
     vim.opt_local.undofile = false
-    if event.file == "COMMIT_EDITMSG" or event.file == "MERGE_MSG" then
+    local name = vim.fn.fnamemodify(event.file, ":t")
+    if name == "COMMIT_EDITMSG" or name == "MERGE_MSG" or vim.bo[event.buf].filetype == "gitcommit" then
       vim.opt_local.swapfile = false
     end
   end,
 })
 
--- Disable swap/undo/backup files in temp directories or shm
+-- Disable swap/undo/backup files locally in temp directories or shm
 vim.api.nvim_create_autocmd({ "BufNewFile", "BufReadPre" }, {
   group = augroup("secure"),
   pattern = {
     "/tmp/*",
-    "$TMPDIR/*",
-    "$TMP/*",
-    "$TEMP/*",
+    "/private/tmp/*",
     "*/shm/*",
-    "/private/var/*",
   },
   callback = function()
     vim.opt_local.undofile = false
     vim.opt_local.swapfile = false
-    vim.opt_global.backup = false
-    vim.opt_global.writebackup = false
+    vim.opt_local.backup = false
+    vim.opt_local.writebackup = false
   end,
 })
 
@@ -134,12 +137,12 @@ vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup("highlight_yank"),
   callback = function()
-    (vim.hl or vim.highlight).on_yank({ timeout = 50 })
+    vim.hl.on_yank({ timeout = 50 })
   end,
 })
 
 -- Resize splits if window got resized
-vim.api.nvim_create_autocmd({ "VimResized" }, {
+vim.api.nvim_create_autocmd("VimResized", {
   group = augroup("resize_splits"),
   callback = function()
     local current_tab = vim.fn.tabpagenr()
@@ -149,7 +152,7 @@ vim.api.nvim_create_autocmd({ "VimResized" }, {
 })
 
 -- Fix conceallevel for json files
-vim.api.nvim_create_autocmd({ "FileType" }, {
+vim.api.nvim_create_autocmd("FileType", {
   group = augroup("json_conceal"),
   pattern = { "json", "jsonc", "json5" },
   callback = function()
@@ -157,7 +160,7 @@ vim.api.nvim_create_autocmd({ "FileType" }, {
   end,
 })
 
--- Create directories when needed, when saving a file (except for URIs "://").
+-- Create directories when needed, when saving a file (except for URIs "://")
 vim.api.nvim_create_autocmd("BufWritePre", {
   group = augroup("auto_create_dir"),
   callback = function(event)
@@ -169,11 +172,11 @@ vim.api.nvim_create_autocmd("BufWritePre", {
   end,
 })
 
+-- Open 'man tmux' for word under cursor in tmux config files
 vim.api.nvim_create_autocmd("FileType", {
-  group = vim.api.nvim_create_augroup("user_ftplugin_tmux", {}),
+  group = augroup("user_ftplugin_tmux"),
   pattern = "tmux",
   callback = function()
-    -- Open 'man tmux' in a vertical split with word under cursor.
     local function open_doc()
       local cword = vim.fn.expand("<cword>")
       require("man").open_page(0, { silent = true }, { "tmux" })
@@ -183,10 +186,9 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.opt_local.iskeyword:append("-")
 
     vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "")
-      .. (vim.b.undo_ftplugin ~= nil and " | " or "")
-      .. "setlocal iskeyword<"
-      .. "| sil! nunmap <buffer> gK"
+      .. (vim.b.undo_ftplugin and " | " or "")
+      .. "setlocal iskeyword< | silent! nunmap <buffer> gK"
 
-    vim.keymap.set("n", "gK", open_doc, { buffer = 0 })
+    vim.keymap.set("n", "gK", open_doc, { buffer = 0, desc = "tmux man page" })
   end,
 })
