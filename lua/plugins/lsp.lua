@@ -30,9 +30,11 @@ return {
         underline = true,
         update_in_insert = false,
         severity_sort = true,
+        virtual_text = false,
+        virtual_lines = { current_line = true },
         float = {
           border = "rounded",
-          source = "if_many",
+          source = true,
         },
         signs = {
           text = {
@@ -43,6 +45,9 @@ return {
           },
         },
       })
+
+      vim.lsp.document_color.enable(true, nil, { style = "virtual" })
+      vim.lsp.linked_editing_range.enable(true)
 
       local capabilities = vim.lsp.protocol.make_client_capabilities()
       local ok_blink, blink = pcall(require, "blink.cmp")
@@ -173,9 +178,11 @@ return {
           map("n", "gi", function()
             Snacks.picker.lsp_implementations()
           end, "Goto Implementation")
-          map("n", "gD", function()
-            Snacks.picker.lsp_declarations()
-          end, "Goto Declaration")
+          if #vim.lsp.get_clients({ bufnr = buf, name = "vtsls" }) == 0 then
+            map("n", "gD", function()
+              Snacks.picker.lsp_declarations()
+            end, "Goto Declaration")
+          end
           map("n", "cd", vim.lsp.buf.rename, "Rename")
           map("n", "gA", function()
             Snacks.picker.lsp_references()
@@ -184,8 +191,23 @@ return {
           map("n", "gH", vim.lsp.buf.signature_help, "Signature Help")
           map({ "n", "x" }, "g.", vim.lsp.buf.code_action, "Code Action")
           map("n", "<leader>ca", source_code_action("source"), "Source Action")
-          map("n", "<leader>cli", vim.lsp.buf.incoming_calls, "Incoming Calls")
-          map("n", "<leader>clo", vim.lsp.buf.outgoing_calls, "Outgoing Calls")
+          map("n", "<leader>cli", function()
+            Snacks.picker.lsp_incoming_calls()
+          end, "Incoming Calls")
+          map("n", "<leader>clo", function()
+            Snacks.picker.lsp_outgoing_calls()
+          end, "Outgoing Calls")
+
+          if client:supports_method("textDocument/documentColor", buf) then
+            map("n", "<leader>cC", vim.lsp.document_color.color_presentation, "Color Presentation")
+          end
+
+          if client:supports_method("textDocument/codeLens", buf) then
+            vim.lsp.codelens.enable(true, { bufnr = buf })
+            map("n", "<leader>cL", function()
+              vim.lsp.codelens.run()
+            end, "Run CodeLens")
+          end
 
           -- Server-specific attach hooks
           if client.name == "ruff" then
@@ -266,7 +288,16 @@ return {
     event = "BufWritePre",
     cmd = "ConformInfo",
     opts = {
-      format_on_save = nil,
+      format_on_save = function(bufnr)
+        if vim.b[bufnr].autoformat ~= nil then
+          if not vim.b[bufnr].autoformat then
+            return
+          end
+        elseif not vim.g.autoformat then
+          return
+        end
+        return { timeout_ms = 500, lsp_format = "fallback" }
+      end,
       formatters = {
         ["markdown-toc"] = {
           condition = function(_, ctx)
@@ -322,6 +353,8 @@ return {
         go = { "golangcilint" },
         dockerfile = { "hadolint" },
         ["yaml.ansible"] = { "ansible_lint" },
+        markdown = { "markdownlint-cli2" },
+        ["markdown.mdx"] = { "markdownlint-cli2" },
       },
     },
     config = function(_, opts)
@@ -332,6 +365,7 @@ return {
         golangcilint = "golangci-lint",
         hadolint = "hadolint",
         ansible_lint = "ansible-lint",
+        ["markdownlint-cli2"] = "markdownlint-cli2",
       }
 
       local group = vim.api.nvim_create_augroup("user_nvim_lint", { clear = true })

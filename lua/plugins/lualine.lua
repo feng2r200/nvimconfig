@@ -73,7 +73,7 @@ return {
               function()
                 if vim.bo.buftype == "" and vim.bo.readonly then
                   return icons.status.filename.readonly
-                elseif vim.t["zoomed"] then
+                elseif Snacks and Snacks.zen and Snacks.zen.win and Snacks.zen.win:valid() then
                   return icons.status.filename.zoomed
                 end
                 return ""

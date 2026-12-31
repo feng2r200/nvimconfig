@@ -27,6 +27,30 @@ return {
         end,
         desc = "Flash Treesitter",
       },
+      {
+        "r",
+        mode = "o",
+        function()
+          require("flash").remote()
+        end,
+        desc = "Remote Flash",
+      },
+      {
+        "R",
+        mode = { "o", "x" },
+        function()
+          require("flash").treesitter_search()
+        end,
+        desc = "Treesitter Search",
+      },
+      {
+        "<C-s>",
+        mode = "c",
+        function()
+          require("flash").toggle()
+        end,
+        desc = "Toggle Flash Search",
+      },
     },
   },
 
@@ -59,8 +83,9 @@ return {
           { "g", group = "goto" },
           { "gs", group = "surround" },
           { "z", group = "fold" },
-          { "<Space>", group = "+picker" },
-          { "<Space>d", group = "+lsp" },
+          { "<Space>", group = "picker" },
+          { "<Space>d", group = "lsp" },
+          { "<localleader>s", group = "search/diagnostics" },
           {
             "<leader>b",
             group = "buffer",
@@ -69,18 +94,14 @@ return {
             end,
           },
           { "<leader>c", group = "code" },
-          { "<leader>ch", group = "calls" },
+          { "<leader>cl", group = "calls" },
           { "<leader>f", group = "file/find" },
-          { "<leader>fw", group = "workspace" },
           { "<leader>g", group = "git" },
           { "<leader>h", group = "hunks", icon = { icon = " ", color = "red" } },
-          { "<leader>ht", group = "toggle" },
+          { "<leader>ht", group = "toggles" },
           { "<leader>m", group = "tools" },
           { "<leader>md", group = "diff" },
           { "<leader>s", group = "search" },
-          { "<leader>sr", desc = "Search and Replace" },
-          { "<leader>sn", group = "noice" },
-          { "<leader>t", group = "toggle/tools" },
           { "<leader>u", group = "ui", icon = { icon = "󰙵 ", color = "cyan" } },
           { "<leader>x", group = "diagnostics/quickfix", icon = { icon = "󱖫 ", color = "green" } },
           { "gx", desc = "Open with system app" },
@@ -285,58 +306,143 @@ return {
     },
   },
 
-  -- Better quickfix window
+  -- Structural split/join blocks
   {
-    "kevinhwang91/nvim-bqf",
-    ft = "qf",
-    cmd = "BqfAutoToggle",
-    event = "QuickFixCmdPost",
-    dependencies = {
-      { "junegunn/fzf", lazy = true },
+    "Wansmer/treesj",
+    dependencies = { "nvim-treesitter/nvim-treesitter" },
+    keys = {
+      {
+        "gS",
+        function()
+          require("treesj").toggle()
+        end,
+        desc = "Split/Join Block",
+      },
     },
     opts = {
-      auto_resize_height = true,
-      auto_enable = true,
-      func_map = {
-        tab = "st",
-        split = "sv",
-        vsplit = "sg",
-        stoggleup = "K",
-        stoggledown = "J",
-        ptoggleitem = "p",
-        ptoggleauto = "P",
-        ptogglemode = "zp",
-        pscrollup = "<C-b>",
-        pscrolldown = "<C-f>",
-        prevfile = "gk",
-        nextfile = "gj",
-        prevhist = "<S-Tab>",
-        nexthist = "<Tab>",
-      },
-      preview = {
-        auto_preview = true,
-        win_height = 12,
-        win_vheight = 12,
-        delay_syntax = 80,
-        border_chars = { "┃", "┃", "━", "━", "┏", "┓", "┗", "┛", "█" },
-        should_preview_cb = function(bufnr)
-          local bufname = vim.api.nvim_buf_get_name(bufnr)
-          local fsize = vim.fn.getfsize(bufname)
-          if fsize > 100 * 1024 then
-            return false
-          elseif bufname:match("^fugitive://") then
-            return false
-          end
-          return true
+      use_default_keymaps = false,
+      max_join_length = 120,
+    },
+  },
+
+  -- Smart increment/decrement cycling
+  {
+    "monaqa/dial.nvim",
+    keys = {
+      {
+        "<C-a>",
+        function()
+          require("dial.map").manipulate("increment", "normal")
         end,
+        desc = "Increment",
+      },
+      {
+        "<C-x>",
+        function()
+          require("dial.map").manipulate("decrement", "normal")
+        end,
+        desc = "Decrement",
+      },
+      {
+        "g<C-a>",
+        function()
+          require("dial.map").manipulate("increment", "gnormal")
+        end,
+        desc = "Increment (g)",
+      },
+      {
+        "g<C-x>",
+        function()
+          require("dial.map").manipulate("decrement", "gnormal")
+        end,
+        desc = "Decrement (g)",
+      },
+      {
+        "<C-a>",
+        function()
+          require("dial.map").manipulate("increment", "visual")
+        end,
+        mode = "x",
+        desc = "Increment",
+      },
+      {
+        "<C-x>",
+        function()
+          require("dial.map").manipulate("decrement", "visual")
+        end,
+        mode = "x",
+        desc = "Decrement",
+      },
+      {
+        "g<C-a>",
+        function()
+          require("dial.map").manipulate("increment", "gvisual")
+        end,
+        mode = "x",
+        desc = "Increment (g)",
+      },
+      {
+        "g<C-x>",
+        function()
+          require("dial.map").manipulate("decrement", "gvisual")
+        end,
+        mode = "x",
+        desc = "Decrement (g)",
       },
     },
-    config = function(_, opts)
-      require("bqf").setup(opts)
-      vim.cmd([[
-        hi BqfPreviewBorder guifg=#F2CDCD ctermfg=71
-        hi link BqfPreviewRange Search
-      ]])
+    config = function()
+      local augend = require("dial.augend")
+      require("dial.config").augends:register_group({
+        default = {
+          augend.integer.alias.decimal,
+          augend.integer.alias.hex,
+          augend.date.alias["%Y-%m-%d"],
+          augend.semver.alias.semver,
+          augend.constant.alias.bool,
+          augend.constant.new({ elements = { "True", "False" }, word = true, cyclic = true }),
+          augend.constant.new({ elements = { "&&", "||" }, word = false, cyclic = true }),
+          augend.constant.new({ elements = { "==", "!=" }, word = false, cyclic = true }),
+          augend.constant.new({ elements = { "on", "off" }, word = true, cyclic = true }),
+          augend.constant.new({ elements = { "[ ]", "[x]" }, word = false, cyclic = true }),
+        },
+      })
     end,
+  },
+
+  -- Yazi terminal file manager integration
+  {
+    "mikavilpas/yazi.nvim",
+    cmd = "Yazi",
+    keys = {
+      { "<leader>-", "<cmd>Yazi<cr>", mode = { "n", "v" }, desc = "Yazi (Current File)" },
+      { "<leader>fy", "<cmd>Yazi cwd<cr>", desc = "Yazi (cwd)" },
+    },
+    opts = {
+      open_for_directories = false,
+    },
+  },
+
+  -- Editable quickfix with expandable context
+  {
+    "stevearc/quicker.nvim",
+    ft = "qf",
+    opts = {
+      keys = {
+        {
+          ">",
+          function()
+            require("quicker").expand({ before = 2, after = 2, add_to_existing = true })
+          end,
+          desc = "Expand quickfix context",
+        },
+        {
+          "<",
+          function()
+            require("quicker").collapse()
+          end,
+          desc = "Collapse quickfix context",
+        },
+      },
+    },
   },
 }

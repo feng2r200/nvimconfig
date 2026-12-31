@@ -112,7 +112,7 @@ jdtls.start_or_attach({
       server = {
         launchMode = "Hybrid",
       },
-      completion = { enabled = false },
+      completion = { enabled = true },
       configuration = {
         maven = maven_cfg,
         updateBuildConfiguration = "interactive",

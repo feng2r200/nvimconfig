@@ -4,6 +4,9 @@ return {
     "linux-cultist/venv-selector.nvim",
     ft = "python",
     cmd = "VenvSelect",
+    keys = {
+      { "<leader>cv", "<cmd>VenvSelect<cr>", ft = "python", desc = "Select Python Venv" },
+    },
     opts = {
       options = {
         notify_user_on_venv_activation = true,
@@ -26,7 +29,7 @@ return {
         icons = {},
       },
       checkbox = {
-        enabled = false,
+        enabled = true,
       },
     },
     config = function(_, opts)
@@ -70,9 +73,18 @@ return {
       vim.g.rustaceanvim = {
         server = {
           on_attach = function(_, bufnr)
-            vim.keymap.set("n", "<leader>cR", function()
-              vim.cmd.RustLsp("codeAction")
-            end, { desc = "Rust Code Action", buffer = bufnr })
+            local function map(lhs, cmd, desc)
+              vim.keymap.set("n", lhs, function()
+                vim.cmd.RustLsp(cmd)
+              end, { desc = desc, buffer = bufnr, silent = true })
+            end
+
+            map("gh", { "hover", "actions" }, "Rust Hover Actions")
+            map("<leader>cR", "codeAction", "Rust Code Action")
+            map("<leader>cE", "expandMacro", "Rust Expand Macro")
+            map("<leader>cO", "openCargo", "Rust Open Cargo.toml")
+            map("<leader>cP", "parentModule", "Rust Parent Module")
+            map("<leader>cX", "explainError", "Rust Explain Error")
           end,
           default_settings = {
             ["rust-analyzer"] = {

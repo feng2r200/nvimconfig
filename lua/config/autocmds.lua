@@ -137,7 +137,7 @@ vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup("highlight_yank"),
   callback = function()
-    vim.hl.on_yank({ timeout = 50 })
+    vim.hl.on_yank({ timeout = 150 })
   end,
 })
 
@@ -192,3 +192,80 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.keymap.set("n", "gK", open_doc, { buffer = 0, desc = "tmux man page" })
   end,
 })
+
+-- Async macOS Chinese/English IME auto-switch via macism (strictly UI-only; never runs headless)
+local macism_group = vim.api.nvim_create_augroup("user_macism", { clear = true })
+local abc_ime = "com.apple.keylayout.ABC"
+local prose_ft = {
+  markdown = true,
+  ["markdown.mdx"] = true,
+  text = true,
+  gitcommit = true,
+}
+local prev_ime = nil
+local ime_seq = 0
+local has_macism = nil
+
+local function macism_enabled()
+  if #vim.api.nvim_list_uis() == 0 then
+    return false
+  end
+  if has_macism == nil then
+    has_macism = vim.fn.executable("macism") == 1
+  end
+  return has_macism
+end
+
+vim.api.nvim_create_autocmd({ "InsertLeave", "CmdlineLeave", "FocusGained" }, {
+  group = macism_group,
+  callback = function(ev)
+    if not macism_enabled() then
+      return
+    end
+    if ev.event == "FocusGained" and vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
+      return
+    end
+    ime_seq = ime_seq + 1
+    local seq = ime_seq
+    vim.system({ "macism" }, { text = true }, function(res)
+      if res.code ~= 0 or seq ~= ime_seq then
+        return
+      end
+      local current = vim.trim(res.stdout or "")
+      if current == "" then
+        return
+      end
+      prev_ime = current
+      if current ~= abc_ime then
+        vim.system({ "macism", abc_ime })
+      end
+    end)
+  end,
+})
+
+vim.api.nvim_create_autocmd("InsertEnter", {
+  group = macism_group,
+  callback = function(ev)
+    if not macism_enabled() then
+      return
+    end
+    ime_seq = ime_seq + 1
+    if not prose_ft[vim.bo[ev.buf].filetype] then
+      return
+    end
+    if prev_ime and prev_ime ~= "" and prev_ime ~= abc_ime then
+      vim.system({ "macism", prev_ime })
+    end
+  end,
+})
+
+-- Lazy-load built-in Neovim 0.12 difftool on first :DiffTool invocation
+vim.api.nvim_create_user_command("DiffTool", function(opts)
+  pcall(vim.api.nvim_del_user_command, "DiffTool")
+  vim.cmd.packadd("nvim.difftool")
+  if #opts.fargs == 2 then
+    require("difftool").open(opts.fargs[1], opts.fargs[2])
+  else
+    vim.notify("Usage: DiffTool <left> <right>", vim.log.levels.ERROR)
+  end
+end, { nargs = "*", complete = "file", desc = "Open built-in Neovim difftool" })

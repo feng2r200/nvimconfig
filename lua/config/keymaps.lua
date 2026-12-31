@@ -127,10 +127,38 @@ local function formatter_select()
   end
 end
 
+-- Quick directory switcher via zoxide
+local function zoxide_pick()
+  if vim.fn.executable("zoxide") ~= 1 then
+    vim.notify("zoxide not found in PATH", vim.log.levels.WARN)
+    return
+  end
+  vim.system({ "zoxide", "query", "-l" }, { text = true }, function(res)
+    vim.schedule(function()
+      if res.code ~= 0 then
+        vim.notify("zoxide query failed", vim.log.levels.ERROR)
+        return
+      end
+      local dirs = vim.split(res.stdout or "", "\n", { trimempty = true })
+      if #dirs == 0 then
+        vim.notify("No zoxide directories found", vim.log.levels.INFO)
+        return
+      end
+      vim.ui.select(dirs, { prompt = "Zoxide Directory" }, function(choice)
+        if choice and choice ~= "" then
+          vim.cmd.tcd(choice)
+          Snacks.picker.files({ cwd = choice })
+        end
+      end)
+    end)
+  end)
+end
+
 -- No-ops & unmaps
 map("", "<Space>", "<Nop>", {})
 map("", "<C-t>", "<Nop>", {})
-unmap("n", { "gra", "gri", "grr", "grn" })
+unmap("n", { "gra", "gri", "grr", "grn", "grt", "grx" })
+unmap("x", "gra")
 
 -- Window navigation fallback when outside tmux
 if not vim.env.TMUX then
@@ -142,6 +170,7 @@ end
 
 -- Pickers (<localleader> = <Space>) -> Snacks.picker
 -- stylua: ignore start
+map("n", "<localleader><localleader>", function() Snacks.picker.smart() end, { desc = "Smart Find Files" })
 map("n", "<localleader>f", function() Snacks.picker.files({ cwd = root.get() }) end, { desc = "Find Files (Root Dir)" })
 map("n", "<localleader>F", function() Snacks.picker.files({ cwd = vim.uv.cwd() }) end, { desc = "Find Files (cwd)" })
 map("n", "<localleader>g", function() Snacks.picker.grep({ cwd = root.get() }) end, { desc = "Grep (Root Dir)" })
@@ -150,13 +179,17 @@ map("n", "<localleader>b", function() Snacks.picker.buffers() end, { desc = "Buf
 map("n", "<localleader>B", function() Snacks.picker.grep_buffers() end, { desc = "Grep Open Buffers" })
 map("n", "<localleader>l", function() Snacks.picker.lines() end, { desc = "Buffer Lines" })
 map("n", "<localleader>h", function() Snacks.picker.help() end, { desc = "Help Pages" })
+map("n", "<localleader>i", function() Snacks.picker.icons() end, { desc = "Icons" })
 map("n", "<localleader>j", function() Snacks.picker.jumps() end, { desc = "Jumplist" })
+map("n", "<localleader>k", function() Snacks.picker.keymaps() end, { desc = "Keymaps" })
 map("n", "<localleader>m", function() Snacks.picker.marks() end, { desc = "Marks" })
 map("n", "<localleader>t", function() Snacks.picker.lsp_symbols() end, { desc = "LSP Symbols" })
 map("n", "<localleader>T", function() Snacks.picker.lsp_workspace_symbols() end, { desc = "LSP Workspace Symbols" })
+map("n", "<localleader>u", function() Snacks.picker.undo() end, { desc = "Undo History" })
 map("n", "<localleader>v", function() Snacks.picker.registers() end, { desc = "Registers" })
 map("n", "<localleader>x", function() Snacks.picker.recent({ filter = { cwd = true } }) end, { desc = "Recent (cwd)" })
 map("n", "<localleader>X", function() Snacks.picker.recent() end, { desc = "Recent" })
+map("n", "<localleader>z", zoxide_pick, { desc = "Zoxide Directory" })
 map("n", "<localleader>;", function() Snacks.picker.command_history() end, { desc = "Command History" })
 map("n", "<localleader>:", function() Snacks.picker.commands() end, { desc = "Commands" })
 map("n", "<localleader>p", function() Snacks.picker.projects() end, { desc = "Projects" })
@@ -166,6 +199,9 @@ map("n", "<localleader>/", function() Snacks.picker.search_history() end, { desc
 map("n", "<localleader>dd", function() Snacks.picker.lsp_definitions() end, { desc = "LSP Definitions" })
 map("n", "<localleader>di", function() Snacks.picker.lsp_implementations() end, { desc = "LSP Implementations" })
 map("n", "<localleader>dr", function() Snacks.picker.lsp_references() end, { desc = "LSP References" })
+map("n", "<localleader>dt", function() Snacks.picker.lsp_type_definitions() end, { desc = "LSP Type Definitions" })
+map("n", "<localleader>sd", function() Snacks.picker.diagnostics() end, { desc = "Diagnostics" })
+map("n", "<localleader>sD", function() Snacks.picker.diagnostics_buffer() end, { desc = "Buffer Diagnostics" })
 
 -- Tabs & Buffers
 map("n", "<A-j>", "<cmd>tabnext<CR>", { desc = "Next Tab" })
@@ -183,9 +219,11 @@ map("n", "g<C-i>", function() jump_buffer(1) end, { desc = "Jump to newer buffer
 map("n", "g<C-o>", function() jump_buffer(-1) end, { desc = "Jump to older buffer" })
 
 -- Selection & Editing
+map({ "n", "x" }, "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true, desc = "Down" })
+map({ "n", "x" }, "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, silent = true, desc = "Up" })
 map("n", "vsp", "'`['.strpart(getregtype(), 0, 1).'`]'", { expr = true, desc = "Select Paste" })
 map("x", "<", "<gv", { desc = "Indent Left and Re-select" })
-map("x", ">", ">gv|", { desc = "Indent Right and Re-select" })
+map("x", ">", ">gv", { desc = "Indent Right and Re-select" })
 
 local function blockwise_force(key)
   local c_v = vim.api.nvim_replace_termcodes("<C-v>", true, false, true)
@@ -206,11 +244,14 @@ map("n", "gco", "o<Esc>Vcx<Esc><cmd>normal gcc<CR>fxa<BS>", { silent = true, des
 map("n", "gcO", "O<Esc>Vcx<Esc><cmd>normal gcc<CR>fxa<BS>", { silent = true, desc = "Add Comment Above" })
 map({ "i", "n" }, "<Esc>", "<cmd>nohl<CR><Esc>", { desc = "Escape and Clear hlsearch" })
 map("n", "<leader>fn", "<cmd>enew<CR>", { desc = "New File" })
+map("n", "<leader>fE", function() Snacks.explorer.reveal() end, { desc = "Explorer (Reveal Current File)" })
+map("n", "<leader>cr", function() Snacks.rename.rename_file() end, { desc = "Rename File" })
+map("n", "<leader>.", function() Snacks.scratch() end, { desc = "Toggle Scratch Buffer" })
+map("n", "<leader>S", function() Snacks.scratch.select() end, { desc = "Select Scratch Buffer" })
+map("n", "]]", function() Snacks.words.jump(vim.v.count1, true) end, { desc = "Next Reference" })
+map("n", "[[", function() Snacks.words.jump(-vim.v.count1, true) end, { desc = "Prev Reference" })
 
 -- Lists & Diagnostics
-map("n", "]a", "<cmd>lnext<CR>", { desc = "Next Loclist" })
-map("n", "[a", "<cmd>lprev<CR>", { desc = "Previous Loclist" })
-
 local function diagnostic_jump(count, severity)
   local severity_int = severity and vim.diagnostic.severity[severity] or nil
   return function()
@@ -244,6 +285,11 @@ map({ "n", "x" }, "<leader>vcf", formatter_select, { desc = "Formatter Select" }
 map({ "n", "x" }, "<leader>gg", function() Snacks.picker.grep_word({ cwd = root.get() }) end, { desc = "Visual selection or word (Root Dir)" })
 map({ "n", "x" }, "<leader>gG", function() Snacks.picker.grep_word({ cwd = vim.uv.cwd() }) end, { desc = "Visual selection or word (cwd)" })
 
+map("n", "<leader>gd", function() Snacks.picker.git_diff() end, { desc = "Git Diff (Hunks)" })
+map("n", "<leader>gs", function() Snacks.picker.git_status() end, { desc = "Git Status" })
+map("n", "<leader>gS", function() Snacks.picker.git_stash() end, { desc = "Git Stash" })
+map("n", "<leader>gp", function() Snacks.picker.gh_pr() end, { desc = "GitHub Pull Requests" })
+map("n", "<leader>gP", function() Snacks.picker.gh_issue() end, { desc = "GitHub Issues" })
 map("n", "<leader>gl", function() Snacks.lazygit() end, { desc = "Lazygit" })
 map("n", "<leader>gm", function() Snacks.picker.git_log_line() end, { desc = "Git Blame Line" })
 map({ "n", "x" }, "<leader>go", function() Snacks.gitbrowse() end, { desc = "Git Browse" })

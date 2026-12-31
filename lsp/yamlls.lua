@@ -35,7 +35,7 @@ return {
         url = "",
       },
       schemas = {
-        kubernetes = { "k8s**.yaml", "kube*/*.yaml" },
+        kubernetes = { "k8s**.yaml", "kube*/*.yaml", "manifests/*.yaml", "deploy*.yaml" },
       },
     },
   },

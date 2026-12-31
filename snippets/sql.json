@@ -7,7 +7,7 @@
       "\tcreate_time datetime not null default current_timestamp,",
       "\tupdate_time timestamp not null default current_timestamp on update current_timestamp,",
       "\tdel_flag tinyint not null default 0",
-      ") engine = innodb default charset = utf8 collate = utf8_general_ci comment = '${3:commentstr}';"],
+      ") engine = innodb default charset = utf8mb4 collate = utf8mb4_unicode_ci comment = '${3:commentstr}';"],
     "description": "Create regular table"
   },
   "creates": {

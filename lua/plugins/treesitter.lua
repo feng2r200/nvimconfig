@@ -80,8 +80,6 @@ return {
             return
           end
           if pcall(vim.treesitter.start, ev.buf) then
-            vim.wo.foldmethod = "expr"
-            vim.wo.foldexpr = "v:lua.vim.treesitter.foldexpr()"
             if not indent_exclude[ev.match] then
               vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
             end
@@ -137,6 +135,17 @@ return {
         end, { desc = spec[3] })
       end
     end,
+  },
+
+  -- Sticky code context header
+  {
+    "nvim-treesitter/nvim-treesitter-context",
+    event = { "BufReadPost", "BufNewFile" },
+    opts = {
+      max_lines = 3,
+      trim_scope = "outer",
+      mode = "cursor",
+    },
   },
 
   -- Auto close HTML/JSX tags

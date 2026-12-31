@@ -3,7 +3,7 @@ return {
   {
     "saghen/blink.cmp",
     version = "1.*",
-    event = "InsertEnter",
+    event = { "InsertEnter", "CmdlineEnter" },
     dependencies = {
       "rafamadriz/friendly-snippets",
     },
@@ -15,13 +15,17 @@ return {
           },
         },
         menu = {
+          border = "rounded",
           draw = {
             treesitter = { "lsp" },
           },
         },
         documentation = {
           auto_show = true,
-          auto_show_delay_ms = 500,
+          auto_show_delay_ms = 150,
+          window = {
+            border = "rounded",
+          },
         },
         ghost_text = { enabled = false },
         trigger = {
@@ -35,13 +39,18 @@ return {
       },
 
       cmdline = {
-        enabled = false,
-        sources = {},
+        enabled = true,
+        completion = {
+          menu = { auto_show = true },
+          ghost_text = { enabled = false },
+        },
       },
 
       fuzzy = {
         implementation = "prefer_rust_with_warning",
         sorts = {
+          "exact",
+          "score",
           function(a, b)
             local is_field_a = a.kind == vim.lsp.protocol.CompletionItemKind.Field
             local is_field_b = b.kind == vim.lsp.protocol.CompletionItemKind.Field
@@ -49,7 +58,6 @@ return {
               return is_field_a
             end
           end,
-          "score",
           "sort_text",
         },
       },
@@ -70,7 +78,13 @@ return {
         },
       },
 
-      signature = { enabled = true },
+      signature = {
+        enabled = true,
+        window = {
+          border = "rounded",
+          show_documentation = true,
+        },
+      },
     },
   },
 
@@ -110,7 +124,12 @@ return {
   {
     "nvim-mini/mini.pairs",
     event = "InsertEnter",
-    opts = {},
+    opts = {
+      mappings = {
+        ["'"] = { action = "closeopen", pair = "''", neigh_pattern = "[^%a\\].", register = { cr = false } },
+        ["`"] = { action = "closeopen", pair = "``", neigh_pattern = "[^`\\].", register = { cr = false } },
+      },
+    },
   },
 
   -- Treesitter-aware comments

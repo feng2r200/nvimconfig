@@ -19,7 +19,7 @@ opt.mouse = "nv"
 opt.spelloptions:append("camel")
 opt.spelloptions:append("noplainbuffer")
 opt.shortmess:append({ W = true, I = true, c = true, C = true })
-opt.diffopt:append({ "indent-heuristic", "algorithm:patience", "iwhite", "context:999999" })
+opt.diffopt:append({ "algorithm:patience", "context:999999" })
 
 if not vim.g.vscode then
   opt.timeoutlen = 500
@@ -39,6 +39,7 @@ opt.formatoptions = opt.formatoptions
   + "n" -- Indent past the formatlistpat, not underneath it.
   + "j" -- Auto-remove comments if possible.
   - "2"
+opt.formatoptions:append("mB")
 
 opt.breakindent = true
 opt.showcmd = false
@@ -132,7 +133,6 @@ vim.filetype.add({
     [".*%.js%.map"] = "json",
     [".*%.postman_collection"] = "json",
     ["Jenkinsfile.*"] = "groovy",
-    ["Modelfile"] = "helm",
     ["requirements-.*%.txt"] = "requirements",
     [".*/templates/.*%.ya?ml"] = "helm",
     [".*/templates/.*%.tpl"] = "helm",
@@ -192,6 +192,9 @@ opt.splitkeep = "screen"
 
 opt.pumblend = 10
 opt.pumheight = 10
+opt.winborder = "rounded"
+opt.pumborder = "rounded"
+opt.exrc = true
 
 opt.smoothscroll = true
 opt.foldmethod = "expr"
